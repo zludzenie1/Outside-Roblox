@@ -5925,7 +5925,7 @@ end
 local Win = Library:Window({
     Name    = "OUTSIDE",
     SubName = "script",
-    Logo    = "rbxassetid://" .. getcustomasset("Zrzut ekranu 2026-12-05 093720.png"),
+    Logo    = "rbxassetid://" .. getcustomasset("logo.png"),
 })
 
 -- ── Visuals ────────────────────────────────────────────────
