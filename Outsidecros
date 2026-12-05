@@ -5102,6 +5102,8 @@ local SilentAimFOV     = 100
 local SilentAimPart    = "Head"
 local ShowFOVCircle    = true
 
+local NoRecoilEnabled = false
+
 -- ============================================================
 -- ANTI-AIM STATE
 -- ============================================================
@@ -5157,6 +5159,12 @@ local crosshairCross = newDraw("Line", {
     Color     = CrosshairColor,
 })
 
+local crosshairCross2 = newDraw("Line", {
+    Visible   = false,
+    Thickness = 2,
+    Color     = CrosshairColor,
+})
+
 local function getClosestTarget()
     local vp     = Camera.ViewportSize
     local center = Vector2.new(vp.X/2, vp.Y/2)
@@ -5205,6 +5213,13 @@ task.defer(function()
         local origFire
         origFire = hookfunction(fireFunc, function(...)
             markFired()  -- open hitsound window for this shot
+            if NoRecoilEnabled then
+                local char = lp.Character
+                local root = char and char:FindFirstChild("HumanoidRootPart")
+                if root then
+                    root.Velocity = Vector3.new(0, 0, 0)
+                end
+            end
             return origFire(...)
         end)
         ragebotFireRef = fireFunc
@@ -5440,12 +5455,13 @@ do
         -- Also pre-set ragebotTarget so the Raycast hook aims correctly if fireFunc runs
         ragebotTarget = target
 
-        if FireRemote then
+        if ragebotFireRef then
+            markFired()
+            pcall(ragebotFireRef)
+        elseif FireRemote then
             pcall(function()
                 FireRemote:FireServer(hitPos, {{i = hitPart, p = hitPos}}, origin, direction)
             end)
-        elseif ragebotFireRef then
-            pcall(ragebotFireRef)
         end
 
         lastRageShot = now
@@ -5669,6 +5685,7 @@ local Effects = {
     Weather         = "Clear",
 
     AmbienceEnabled = false,
+    AmbienceColor   = Color3.fromRGB(255, 255, 255),
     Brightness      = 2,
     ClockTime       = 14,
     Saturation      = 0,
@@ -5918,7 +5935,7 @@ local function applyEffects()
         colorCorrection.Brightness = 0
         colorCorrection.Contrast = 0
         colorCorrection.Saturation = Effects.Saturation
-        colorCorrection.TintColor = Color3.new(1, 1, 1)
+        colorCorrection.TintColor = Effects.AmbienceColor
 
         Lighting.Brightness = math.clamp(Effects.Brightness, 0, 5)
         Lighting.ClockTime = Effects.ClockTime
@@ -6058,7 +6075,7 @@ Amb_L:Slider({Name="Brightness", Flag="AmbBright", Min=0, Max=5, Default=2, Roun
 Amb_L:Slider({Name="Clock Time", Flag="AmbClock", Min=0, Max=24, Default=14, Rounding=1,
     Callback=function(v) Effects.ClockTime = v; applyEffects() end})
 
-Amb_L:Slider({Name="Saturation", Flag="AmbSat", Min=-1, Max=1, Default=0, Rounding=2,
+Amb_L:Slider({Name="Saturation", Flag="AmbSat", Min=-2, Max=2, Default=0, Rounding=2,
     Callback=function(v) Effects.Saturation = v; applyEffects() end})
 
 Amb_L:Slider({Name="Exposure", Flag="AmbExposure", Min=-3, Max=3, Default=0, Rounding=2,
@@ -6067,6 +6084,12 @@ Amb_L:Slider({Name="Exposure", Flag="AmbExposure", Min=-3, Max=3, Default=0, Rou
 Amb_L:Slider({Name="Fog Distance", Flag="AmbFog", Min=50, Max=5000, Default=1000, Rounding=0,
     Callback=function(v) Effects.FogEnd = v; applyEffects() end})
 
+local lblAmbCol = Amb_L:Label("Ambience Color")
+lblAmbCol:Colorpicker({Flag="AmbCol", Default=Effects.AmbienceColor, Callback=function(c)
+    Effects.AmbienceColor = c
+    applyEffects()
+end})
+
 -- ── Crosshair ───────────────────────────────────────────────
 local Cross_L = VisPage:Section({Name = "Crosshair", Side = 1})
 
@@ -6074,7 +6097,7 @@ Cross_L:Toggle({Name="Crosshair", Flag="Crosshair", Default=false,
     Callback=function(v) CrosshairEnabled = v end})
 
 Cross_L:Dropdown({Name="Preset", Flag="CrosshairPreset",
-    Items={"Static Dot", "Cross", "Israel"}, Default="Cross",
+    Items={"Static Dot", "Cross", "Israel", "X"}, Default="Cross",
     Callback=function(v) CrosshairPreset = v end})
 
 Cross_L:Slider({Name="Length", Flag="CrosshairLen", Min=1, Max=100, Default=15, Rounding=0,
@@ -6117,6 +6140,8 @@ lblFOVColor:Colorpicker({Flag="FOVColor", Default=Color3.fromRGB(139, 149, 246),
     Callback=function(c) fovCircle.Color = c end})
 
 Aim_R:Toggle({Name="Infinite Ammo", Flag="InfAmmo", Default=false, Callback=function() end})
+Aim_R:Toggle({Name="No Recoil", Flag="NoRecoil", Default=false,
+    Callback=function(v) NoRecoilEnabled = v end})
 Aim_R:Toggle({Name="Speed", Flag="Speed", Default=false,
     Callback=function(v) SpeedEnabled = v end})
 Aim_R:Slider({Name="Walk Speed", Flag="SpeedVal", Min=1, Max=24, Default=16, Rounding=0,
@@ -6385,12 +6410,14 @@ STATE.connect(RunService.RenderStepped, function()
             crosshairDot.Radius = CrosshairLength * CrosshairScale
             crosshairDot.Color = CrosshairColor
             crosshairCross.Visible = false
+            crosshairCross2.Visible = false
         elseif CrosshairPreset == "Cross" then
             crosshairCross.Visible = true
             crosshairCross.Color = CrosshairColor
             crosshairCross.Thickness = CrosshairThickness
             crosshairCross.From = Vector2.new(crossPos.X - (CrosshairLength * CrosshairScale) / 2, crossPos.Y)
             crosshairCross.To = Vector2.new(crossPos.X + (CrosshairLength * CrosshairScale) / 2, crossPos.Y)
+            crosshairCross2.Visible = false
             crosshairDot.Visible = false
         elseif CrosshairPreset == "Israel" then
             crosshairCross.Visible = true
@@ -6402,10 +6429,24 @@ STATE.connect(RunService.RenderStepped, function()
             crosshairDot.Position = crossPos
             crosshairDot.Radius = CrosshairLength * CrosshairScale * 0.35
             crosshairDot.Color = CrosshairColor
+            crosshairCross2.Visible = false
+        elseif CrosshairPreset == "X" then
+            crosshairCross.Visible = true
+            crosshairCross.Color = CrosshairColor
+            crosshairCross.Thickness = CrosshairThickness
+            crosshairCross.From = Vector2.new(crossPos.X - (CrosshairLength * CrosshairScale) / 2, crossPos.Y - (CrosshairLength * CrosshairScale) / 2)
+            crosshairCross.To = Vector2.new(crossPos.X + (CrosshairLength * CrosshairScale) / 2, crossPos.Y + (CrosshairLength * CrosshairScale) / 2)
+            crosshairCross2.Visible = true
+            crosshairCross2.Color = CrosshairColor
+            crosshairCross2.Thickness = CrosshairThickness
+            crosshairCross2.From = Vector2.new(crossPos.X - (CrosshairLength * CrosshairScale) / 2, crossPos.Y + (CrosshairLength * CrosshairScale) / 2)
+            crosshairCross2.To = Vector2.new(crossPos.X + (CrosshairLength * CrosshairScale) / 2, crossPos.Y - (CrosshairLength * CrosshairScale) / 2)
+            crosshairDot.Visible = false
         end
     else
         crosshairDot.Visible = false
         crosshairCross.Visible = false
+        crosshairCross2.Visible = false
     end
 end)
 
@@ -6417,6 +6458,7 @@ local function cleanup()
     pcall(function() fovCircle:Remove() end)
     pcall(function() crosshairDot:Remove() end)
     pcall(function() crosshairCross:Remove() end)
+    pcall(function() crosshairCross2:Remove() end)
 
     for player in pairs(espObjects) do
         removeESP(player)
