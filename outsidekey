@@ -1,3 +1,23 @@
+-- Panda Auth - V3 (Pelinda)
+-- The V3 library and your service ID are injected automatically when you
+-- upload this script to the Kryptic Vault. Nothing to configure here.
+
+local result = Pelinda.Init({
+    Key = "USER_KEY_HERE",
+    SilentMode = false,
+})
+
+if result == "validated!!" then
+    print("[Panda] Authenticated. Premium:", __PELINDA_IS_PREMIUM__)
+    -- Your protected code goes below this line.
+elseif result == "error!!" then
+    warn("[Panda] Connection error.")
+else
+    warn("[Panda] Get a key: " .. Pelinda.GetKeyLink())
+end
+
+-- Your protected code goes below this line.
+
 -- ============================================================
 -- OUTSIDE Script
 -- GUI: homxiide library (gui.lua must be in executor workspace)
@@ -6,29 +26,6 @@
 
 -- put gui.lua and hitsounds/ folder in executor workspace
 -- hitsounds/ should contain the .wav files from hitsounds_bin
-
-
--- Panda Auth - PUSL-V4
--- Paste this at the very top of your script.
-
-local PUSL = loadstring(game:HttpGet("https://secure.pandauth.com/pv4/lib"))()
-if not PUSL or type(PUSL.configure) ~= "function" then
-    return warn("[Panda] Library failed to initialize.")
-end
-
-PUSL.configure({
-    serviceId = "honor",
-})
-
-local key = "USER_KEY_HERE" -- replace with your own key input
-local result = PUSL.validate(key)
-
-if not result.success then
-    warn("[Panda] Get a key: " .. PUSL.getKeyUrl())
-    return
-end
-
-print("[Panda] Authenticated. Premium:", result.isPremium)
 
 local Players    = game:GetService("Players")
 local RunService = game:GetService("RunService")
