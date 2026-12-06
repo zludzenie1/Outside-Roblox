@@ -5242,6 +5242,8 @@ local NoRecoilEnabled = false
 
 local SpeedEnabled = false
 local SpeedValue   = 16
+local FlightEnabled = false
+local FlightSpeed   = 100
 
 local AntiAimEnabled     = false
 local AntiAimYaw         = "Off"
@@ -5439,8 +5441,10 @@ task.defer(function()
 end)
 
 -- ============================================================
--- SPEED (velocity override)
+-- MOVEMENT (walk speed + flight)
 -- ============================================================
+
+local flightBodyVelocity = nil
 
 do
     RunService:BindToRenderStep("OutsideSpeed", 302, function(dt)
@@ -5448,10 +5452,35 @@ do
         local hum  = char and char:FindFirstChildOfClass("Humanoid")
         local hrp  = char and char:FindFirstChild("HumanoidRootPart")
         if not hum or not hrp then return end
+
+        if FlightEnabled then
+            hum.WalkSpeed = 0
+            if not flightBodyVelocity then
+                local bv = Instance.new("BodyVelocity")
+                bv.Name = "OUTSIDE_Flight"
+                bv.MaxForce = Vector3.new(1000000, 1000000, 1000000)
+                bv.Parent = hrp
+                flightBodyVelocity = bv
+            end
+            local move = hum.MoveDirection
+            if move.Magnitude > 0.1 then
+                flightBodyVelocity.Velocity = move.Unit * FlightSpeed
+            else
+                flightBodyVelocity.Velocity = Vector3.new(0, 0, 0)
+            end
+            return
+        end
+
+        if flightBodyVelocity then
+            pcall(function() flightBodyVelocity:Destroy() end)
+            flightBodyVelocity = nil
+        end
+
         if not SpeedEnabled then
             hum.WalkSpeed = 16
             return
         end
+
         -- Kill physics movement, drive position directly via CFrame
         hum.WalkSpeed = 0
         if hum.MoveDirection.Magnitude > 0.1 then
@@ -5460,6 +5489,10 @@ do
     end)
     STATE.onCleanup(function()
         RunService:UnbindFromRenderStep("OutsideSpeed")
+        if flightBodyVelocity then
+            pcall(function() flightBodyVelocity:Destroy() end)
+            flightBodyVelocity = nil
+        end
         local char = lp.Character
         local hum = char and char:FindFirstChildOfClass("Humanoid")
         if hum then hum.WalkSpeed = 16 end
@@ -6097,6 +6130,52 @@ local Win = Library:Window({
     SubName = "script",
     Logo    = "rbxassetid://81441172534384",
 })
+
+-- ── Auth GUI (/honor) ──────────────────────────────────────
+local AuthWin = Library:Window({
+    Name    = "/honor",
+    SubName = "Auth",
+    Logo    = "rbxassetid://81441172534384",
+})
+
+local AuthPage = AuthWin:Page({Name = "Auth", Icon = "rbxassetid://72196061405823"})
+local Auth_S = AuthPage:Section({Name = "Panda Auth", Side = 1})
+
+local PandaKey = "USER_KEY_HERE"
+
+Auth_S:Textbox({Name = "Panda Key", Placeholder = "USER_KEY_HERE", Flag = "PandaKey",
+    Callback = function(v) PandaKey = v end})
+
+Auth_S:Button({Name = "Validate Key", Callback = function()
+    if Pelinda and type(Pelinda.Init) == "function" then
+        local result = Pelinda.Init({
+            Key = PandaKey,
+            SilentMode = false,
+        })
+
+        if result == "validated!!" then
+            print("[Panda] Authenticated. Premium:", __PELINDA_IS_PREMIUM__)
+            AuthWin:SetOpen(false)
+            Win:SetOpen(true)
+        elseif result == "error!!" then
+            warn("[Panda] Connection error.")
+        else
+            warn("[Panda] Get a key: " .. Pelinda.GetKeyLink())
+        end
+    else
+        warn("[Panda] Auth library not loaded.")
+    end
+end})
+
+Auth_S:Button({Name = "Get Key", Callback = function()
+    pcall(function() game:HttpGet("https://loot-link.com/s?uTEChNt0") end)
+end})
+
+Auth_S:Button({Name = "Discord", Callback = function()
+    pcall(function() game:HttpGet("https://discord.gg/R2eEKjYKsS") end)
+end})
+
+AuthWin:SetOpen(true)
 
 -- ── Visuals ────────────────────────────────────────────────
 local VisPage = Win:Page({Name = "Visuals", Icon = "rbxassetid://72196061405823"})
